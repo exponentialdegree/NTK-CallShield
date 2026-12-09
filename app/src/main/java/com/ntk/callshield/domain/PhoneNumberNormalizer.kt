@@ -70,25 +70,28 @@ object PhoneNumberNormalizer {
      * "+1-800-*", or exact country/area prefixes.
      */
     fun matchesPattern(normalized: String, pattern: String): Boolean {
-        if (normalized.isEmpty() || pattern.isBlank()) return false
-        val cleanedPattern = pattern.trim()
-            .replace(" ", "")
-            .replace("-", "")
-            .replace("(", "")
-            .replace(")", "")
+        if (normalized.isEmpty()) return false
+        val parsed = parsePrefixPattern(pattern) ?: return false
+        if (normalized.startsWith("+${parsed.digits}")) return true
 
-        val hasWildcard = cleanedPattern.contains("*")
-        val prefix = cleanedPattern.substringBefore("*")
-        val normalizedPrefix = if (prefix.startsWith("+")) prefix else "+$prefix"
+        // Keep support for plain NANP local prefixes (e.g. "800"), but a
+        // leading + explicitly means an international prefix.
+        return parsed.acceptsLocalNanp &&
+            normalized.startsWith("+1") &&
+            normalized.removePrefix("+1").startsWith(parsed.digits)
+    }
 
-        return if (hasWildcard) {
-            normalized.startsWith(normalizedPrefix) ||
-                normalized.removePrefix("+").startsWith(prefix.removePrefix("+"))
-        } else {
-            normalized.startsWith(normalizedPrefix) ||
-                normalized == normalizedPrefix ||
-                normalized.removePrefix("+1").startsWith(prefix.removePrefix("+"))
-        }
+    fun isValidPrefixPattern(pattern: String): Boolean = parsePrefixPattern(pattern) != null
+
+    private data class PrefixPattern(val digits: String, val acceptsLocalNanp: Boolean)
+
+    private val prefixPattern = Regex("""(\+?)([1-9][0-9]{0,14})(\*?)""")
+
+    private fun parsePrefixPattern(pattern: String): PrefixPattern? {
+        val cleanedPattern = pattern.trim().filterNot { it == ' ' || it == '-' || it == '(' || it == ')' }
+        val match = prefixPattern.matchEntire(cleanedPattern) ?: return null
+        val (plus, digits, wildcard) = match.destructured
+        return PrefixPattern(digits, acceptsLocalNanp = plus.isEmpty() && wildcard.isEmpty())
     }
 
     fun formatForDisplay(raw: String): String {
