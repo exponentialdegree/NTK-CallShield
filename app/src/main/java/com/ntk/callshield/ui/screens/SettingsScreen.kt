@@ -75,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ntk.callshield.domain.PhoneNumberNormalizer
 import com.ntk.callshield.domain.BlockAction
 import com.ntk.callshield.domain.RuleType
 import com.ntk.callshield.domain.ThemeMode
@@ -627,6 +628,9 @@ private fun AddRuleBottomSheet(
     var selectedType by remember { mutableStateOf(RuleType.PREFIX_PATTERN) }
     var selectedAction by remember { mutableStateOf(BlockAction.BLOCK_SILENTLY) }
 
+    val invalidPrefix = selectedType == RuleType.PREFIX_PATTERN &&
+        !PhoneNumberNormalizer.isValidPrefixPattern(pattern)
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
@@ -655,7 +659,15 @@ private fun AddRuleBottomSheet(
             }
             OutlinedTextField(value = label, onValueChange = { label = it }, label = { Text("Rule Name") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
             if (selectedType != RuleType.HIDDEN_PRIVATE && selectedType != RuleType.UNVERIFIED_VOIP) {
-                OutlinedTextField(value = pattern, onValueChange = { pattern = it }, label = { Text("Code or Pattern (e.g. +234-700-*, +1-800-*)") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = pattern, onValueChange = { pattern = it }, label = { Text("Code or Pattern (e.g. +234-700-*, +1-800-*)") },
+                    singleLine = true,
+                    isError = invalidPrefix,
+                    supportingText = if (invalidPrefix) {
+                        { Text("Enter the digits to match, e.g. +234-700-*. An asterisk can only go at the end.") }
+                    } else null,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
             Text("Action", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -671,6 +683,7 @@ private fun AddRuleBottomSheet(
             }
             Button(
                 onClick = { onSave(label, selectedType, pattern, selectedAction) },
+                enabled = !invalidPrefix,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
