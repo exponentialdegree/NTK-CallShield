@@ -168,6 +168,31 @@ class CallShieldUnitTests {
     }
 
     @Test
+    fun `incomplete prefix rules cannot block every incoming call`() {
+        val allowedInput = CallScreeningDecisionEngine.ScreeningInput(
+            rawHandle = "+2348015550199",
+            verificationStatus = CarrierVerificationStatus.UNVERIFIED,
+            isWhitelisted = false,
+            isLocalContact = false,
+            intelRecord = null
+        )
+        for (pattern in listOf("*", "+*", " ( )-*", "( )", "+", "234**", "+234*700", "+234-abc-*")) {
+            val rule = CallScreeningDecisionEngine.RuleSpec(
+                1, "Incomplete", RuleType.PREFIX_PATTERN, pattern, BlockAction.BLOCK_SILENTLY, true
+            )
+            assertEquals(pattern, CallDisposition.ALLOWED, engine.evaluate(allowedInput.copy(customRules = listOf(rule))).disposition)
+        }
+        val nigeriaPrefixRule = CallScreeningDecisionEngine.RuleSpec(
+            2, "Example", RuleType.PREFIX_PATTERN, "+234 (801) *", BlockAction.BLOCK_SILENTLY, true
+        )
+        assertEquals(CallDisposition.BLOCKED, engine.evaluate(allowedInput.copy(customRules = listOf(nigeriaPrefixRule))).disposition)
+        assertEquals(
+            CallDisposition.ALLOWED,
+            engine.evaluate(allowedInput.copy(rawHandle = "+2348025550199", customRules = listOf(nigeriaPrefixRule))).disposition
+        )
+    }
+
+    @Test
     fun `repeat caller bypass allows 2nd call within window and blocks after window expires`() {
         val now = 1_700_000_000_000L
         val config = CallScreeningDecisionEngine.ScreeningConfig(
