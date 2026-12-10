@@ -39,6 +39,8 @@ You do **not** need Android Studio, coding knowledge, or a computer to use NTK C
 
 ## Build from Source (For Developers)
 
+The checked-in Gradle wrapper uses Gradle 9.3.1. Its JAR was checked against [Gradle’s official checksums](https://gradle.org/release-checksums/#9.3.1), and the wrapper checks the downloaded distribution. Use `gradlew.bat` on Windows.
+
 Run unit and Compose Robolectric tests:
 
 ```bash
